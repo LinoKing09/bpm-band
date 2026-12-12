@@ -213,14 +213,35 @@ form .mbtn{height:44px;width:100%;border-radius:12px;border:1.5px solid var(--li
 .proceed{min-height:44px;border:0;background:none;color:var(--mute);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 
-.lat{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}
+.lat{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;gap:10px;align-items:center}
 .lat input{margin:0}
+#latAuto[aria-pressed=true]{background:var(--ink);color:#121212;border-color:var(--ink)}
 .lat output{font:600 13px var(--disp);min-width:62px;text-align:right;font-variant-numeric:tabular-nums}
 .caltap{justify-self:center;width:170px;aspect-ratio:1;margin:16px auto 6px;display:grid;place-items:center;border:0;border-radius:50%;color:#121212;font:800 22px var(--disp);background:radial-gradient(circle at 38% 30%,#fff,#eceae4 55%,#d4d1c8);box-shadow:0 0 0 7px var(--chrome),0 0 0 9px #d9d9d6,0 0 0 11px #4a4a48}
 .caltap:active{transform:scale(.97)}
 .calres{text-align:center;color:var(--mute);font-variant-numeric:tabular-nums}
 .calres b{color:var(--ink)}
 #calBody{display:grid}
+
+/* earbuds indicator: blue dot with little waves to both sides */
+.status .st{display:inline-flex;align-items:center;gap:10px;color:var(--ink)}
+.ear{position:relative;width:38px;height:18px;flex:none}
+.ear .bt{position:absolute;left:50%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#2f8cff;box-shadow:0 0 0 0 rgb(47 140 255/.6);animation:earPulse 1.6s ease-in-out infinite}
+.ear .w{position:absolute;top:50%;width:14px;height:14px;margin-top:-7px;border-radius:50%;border:2px solid transparent;opacity:0;animation:earWave 1.6s ease-out infinite}
+.ear .w.l{right:50%;margin-right:-2px;border-left-color:#2f8cff}
+.ear .w.r{left:50%;margin-left:-2px;border-right-color:#2f8cff}
+.ear .w.d{animation-delay:.8s}
+@keyframes earPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgb(47 140 255/.55)}50%{transform:scale(1.15);box-shadow:0 0 0 5px rgb(47 140 255/0)}}
+@keyframes earWave{0%{opacity:.95;transform:scale(.5)}100%{opacity:0;transform:scale(1.5)}}
+.ear .w.l{transform-origin:100% 50%}.ear .w.r{transform-origin:0 50%}
+.st em{font-style:normal;color:var(--mute)}
+/* update banner */
+.upd{position:fixed;z-index:45;left:50%;top:calc(10px + env(safe-area-inset-top,0px));transform:translateX(-50%);display:grid;grid-template-columns:auto auto;column-gap:10px;align-items:center;padding:10px 18px 10px 14px;border-radius:18px;border:1.5px solid var(--line);background:var(--raise);color:var(--ink);text-align:left;box-shadow:0 8px 24px rgb(0 0 0/.45)}
+.upd::before{content:"";grid-row:1/3;width:9px;height:9px;border-radius:50%;background:var(--red)}
+.upd b{font:800 14px var(--disp);letter-spacing:-.02em}
+.upd span{font-size:13px;color:var(--mute)}
+.upd[hidden]{display:none}
+.lrows,.lib-card,.dlg-card,.sheet-card{will-change:auto}
 
 /* "on the beat" counting dots */
 .ticks{position:absolute;z-index:8;top:10px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:none}
@@ -236,26 +257,27 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 </style>
 </head>
 <body>
+<button type="button" class="upd" id="upd" hidden><b>App outdated</b><span>Restart to update</span></button>
 <main class="app">
   <section class="deck">
     <header class="top"><h1>Big-Band-Click</h1><div class="song" id="song"></div></header>
     <div class="tempo">
       <button class="step x5" id="m5" type="button">−5</button>
       <button class="step" id="m1" type="button">−1</button>
-      <div class="bpm" id="drum" role="slider" tabindex="0" aria-label="Tempo, turn the rim to change" aria-valuemin="30" aria-valuemax="300" aria-valuenow="120"><div class="dial" aria-hidden="true"></div><div class="dot" aria-hidden="true"></div><output id="bpm">120</output><small>turn the rim</small></div>
+      <div class="bpm" id="drum" role="slider" tabindex="0" aria-label="Tempo, turn the rim to change" aria-valuemin="30" aria-valuemax="300" aria-valuenow="120"><div class="dial" aria-hidden="true"></div><div class="dot" aria-hidden="true"></div><output id="bpm">120</output><small>BPM</small></div>
       <button class="step" id="p1" type="button">+1</button>
       <button class="step x5" id="p5" type="button">+5</button>
     </div>
     <input type="range" id="slider" min="30" max="300" step="1" aria-label="Tempo">
     <div class="beats" id="beats"></div>
-    <p class="hint">Tap a pad to cycle: accent → secondary accent → normal → mute</p>
+    <p class="hint">Tap pads for accents</p>
     <div class="transport">
       <button id="prev" type="button">‹ Song</button>
       <button id="play" type="button">Start</button>
       <button id="tap" type="button">Tap</button>
       <button id="next" type="button">Song ›</button>
     </div>
-    <div class="status"><span id="stat">Ready</span><b id="bar"></b></div>
+    <div class="status"><span class="st"><span class="ear" id="ear" hidden aria-hidden="true"><i class="w l"></i><i class="w l d"></i><i class="bt"></i><i class="w r"></i><i class="w r d"></i></span><span id="stat">Ready</span></span><b id="bar"></b></div>
     <div class="opts">
       <button type="button" class="opthead" id="optToggle" aria-expanded="false" aria-controls="optBody"><span class="optt">Settings</span><span class="optsum" id="optSum"></span><span class="chev" aria-hidden="true">▾</span></button>
       <div class="optbody" id="optBody" hidden>
@@ -264,7 +286,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
         <div class="row"><span>Count-in</span><div class="chips" id="counts"></div></div>
         <div class="row"><span>Sound</span><div class="chips" id="sounds"></div></div>
         <div class="row"><span>Volume</span><input type="range" id="vol" min="0.05" max="1" step="0.05" aria-label="Volume"></div>
-        <div class="row"><span>Headphone delay</span><div class="lat"><input type="range" id="lat" min="0" max="400" step="5" aria-label="Headphone delay in milliseconds"><output id="latV">0 ms</output><button type="button" class="ghost" id="calBtn">Calibrate</button></div></div>
+        <div class="row"><span>Latency</span><div class="lat"><input type="range" id="lat" min="0" max="400" step="5" aria-label="Headphone delay in milliseconds"><output id="latV">0 ms</output><button type="button" class="ghost" id="latAuto" aria-pressed="true">Auto</button><button type="button" class="ghost" id="calBtn">Calibrate</button></div></div>
       </div>
     </div>
   </section>
@@ -272,13 +294,13 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
   <aside class="setlist">
     <div class="sh"><div><h2 id="slName">Setlist</h2><span class="sub" id="cnt"></span></div><button class="ghost" id="libBtn" type="button">Library</button></div>
     <div class="nosl" id="noSl" hidden>
-      <p>No setlist loaded. You can play with a free tempo, or open a setlist from your library.</p>
+      <p>No setlist loaded.</p>
       <div class="two"><button class="pri" id="openLib2" type="button">Open library</button><button id="newSl2" type="button">New setlist</button></div>
     </div>
     <div id="slBody">
       <ol id="list"></ol>
-      <button class="save" id="saveSong" type="button" hidden>Save tempo and time signature to this song</button>
-      <a class="fs" id="fsOpen" href="#" hidden>Open this song in forScore ↗</a>
+      <button class="save" id="saveSong" type="button" hidden>Save to song</button>
+      <a class="fs" id="fsOpen" href="#" hidden>Open in forScore ↗</a>
       <form id="add">
         <label>Song<input id="fName" required placeholder="Title" autocomplete="off"></label>
         <label>Tempo<input id="fBpm" type="number" min="30" max="300" required inputmode="numeric"></label>
@@ -286,8 +308,8 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
         <button type="submit">Add to setlist</button>
       </form>
     </div>
-    <p class="note">Setlists are stored on this device. To move them to your phone, use Library → Sync code or Export. <span class="off" id="off">Preparing offline mode</span></p>
-    <div class="install" id="install" hidden><b>Add to your Home Screen</b>In Safari tap Share, then “Add to Home Screen”. The click then opens like a normal app, even without internet.</div>
+    <p class="note"><span class="off" id="off">Preparing offline mode</span></p>
+    <div class="install" id="install" hidden><b>Install</b>Share → Add to Home Screen</div>
   </aside>
 </main>
 
@@ -311,7 +333,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
     </div>
     <ul class="lrows" id="lrows"></ul>
     <div class="ltools">
-      <p class="lhint">Hold and drag onto a folder to move. Drop a setlist onto another one to merge.</p>
+      <p class="lhint">Hold to drag · drop on a setlist to merge</p>
       <button type="button" id="impBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Import</button>
       <button type="button" id="expBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Export all</button>
       <button type="button" id="syncBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>Sync code</button>
@@ -479,8 +501,8 @@ function frame(){
       const p=pads[i];if(p){p.classList.add('on');p.classList.toggle('cnt',c)}
       const lv=c?(i===0?3:1):S.pat[i],dr=$('drum');
       if(lv){dr.classList.remove('hit','one');void dr.offsetWidth;dr.classList.add(lv===3?'one':'hit')}
-      if(c){$('stat').textContent='Count-in';$('bar').textContent=i+1}
-      else{$('stat').textContent='Playing';$('bar').textContent='Bar '+(Math.floor(b/R.n)+1+loops*R.bBars)}
+      if(c){$('bar').textContent='Count-in '+(i+1)}
+      else{$('bar').textContent='Bar '+(Math.floor(b/R.n)+1+loops*R.bBars)}
     }
   }
   requestAnimationFrame(frame);
@@ -544,7 +566,7 @@ const fsLink=(sl,s)=>`forscore://open?setlist=${encodeURIComponent(sl.name)}&sco
 function ui(){
   $('bpm').textContent=S.bpm;$('slider').value=S.bpm;dialRot();
   $('play').textContent=playing?'Stop':'Start';$('play').classList.toggle('run',playing);
-  if(!playing){$('stat').textContent='Ready · tap your earbuds to start and stop';$('bar').textContent=''}
+  if(!playing)$('bar').textContent='';statusLeft();
   const sl=SL(),s=songs()[cur];
   $('song').innerHTML=s?`<b>${esc(s.name)}</b> · ${cur+1} / ${songs().length}`:'Free tempo';
   $('saveSong').hidden=!(s&&(s.bpm!==S.bpm||s.meter!==S.meter));
@@ -561,7 +583,7 @@ function setOpts(open){
   S.optsOpen=open;$('optBody').hidden=!open;$('optToggle').setAttribute('aria-expanded',open);
   if(open)mpMain.set(S.meter);
 }
-$('optToggle').onclick=()=>{setOpts(!S.optsOpen);save();if(S.optsOpen&&!RM)$('optBody').animate([{opacity:0,transform:'translateY(-10px)'},{opacity:1,transform:'none'}],{duration:330,easing:'steps(3,jump-start)'})};
+$('optToggle').onclick=()=>{setOpts(!S.optsOpen);save();if(S.optsOpen&&!RM)$('optBody').animate(beatFrames(p=>({opacity:p,transform:`translateY(${-10*(1-p)}px)`}),3),{duration:360})};
 function renderOpts(){
   optSum();
   chips($('subs'),SUBS,S.sub,v=>{S.sub=v;renderOpts();save();changed()});
@@ -576,7 +598,7 @@ function renderList(){
   $('list').innerHTML=list.length?list.map((s,i)=>`<li class="${i===cur?'cur':''}" data-i="${i}">
     <button type="button" class="pick" data-a="pick"><span class="n">${i+1}</span><span class="nm">${esc(s.name)}</span><span class="mt">${esc(s.meter)}</span><span class="bp">${+s.bpm}</span></button>
     <span class="ed"><button type="button" data-a="up" aria-label="Move up">↑</button><button type="button" data-a="dn" aria-label="Move down">↓</button><button type="button" data-a="del" aria-label="Delete">×</button></span></li>`).join('')
-    :'<li><div class="empty">No songs yet. Add the first one below.</div></li>';
+    :'<li><div class="empty">No songs yet.</div></li>';
 }
 $('list').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
@@ -606,8 +628,8 @@ const haptic=(()=>{
   /* iPhone (iOS 18+): toggling a switch checkbox gives a light tap; iPads have no vibration motor */
   try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-200px;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.append(i);document.body.append(l);lab=l}catch(e){}
   return strong=>{
-    const t=performance.now();if(t-last<(strong?120:28))return;last=t;
-    if(navigator.vibrate){try{navigator.vibrate(strong?[14,30,14]:7);return}catch(e){}}
+    const t=performance.now();if(t-last<(strong?160:40))return;last=t;
+    if(navigator.vibrate){try{if(navigator.vibrate(strong?[35,45,35]:18))return}catch(e){}}
     if(lab)try{lab.click()}catch(e){}
   };
 })();
@@ -682,12 +704,43 @@ $('slider').oninput=e=>setBpm(+e.target.value);
 $('vol').value=S.vol;$('vol').oninput=e=>{S.vol=+e.target.value;save();changed()};
 $('play').onclick=toggle;
 /* headphone delay: Bluetooth adds latency, so the pads and the drumhead are shown that much later */
-const showLat=()=>{$('lat').value=S.lat||0;$('latV').textContent=(S.lat||0)+' ms'};
-$('lat').oninput=e=>{S.lat=+e.target.value;showLat();optSum();save()};
+if(S.latMode===undefined)S.latMode=S.lat?'manual':'auto';
+const showLat=()=>{$('lat').value=S.lat||0;$('latV').textContent=(S.lat||0)+' ms';$('latAuto').setAttribute('aria-pressed',S.latMode==='auto')};
+$('lat').oninput=e=>{S.lat=+e.target.value;S.latMode='manual';showLat();optSum();save();statusLeft()};
+$('latAuto').onclick=()=>{S.latMode='auto';S.lat=earOn?Math.round(earMs/5)*5:0;showLat();optSum();save();statusLeft()};
+/* earbuds: the browser estimates the output latency (Safari 18.4+, Chrome); Bluetooth shows as a large value */
+let actx=null,earOn=false,earMs=0,probing=false;
+const EAR_MIN=100;
+function statusLeft(){
+  $('ear').hidden=!earOn;
+  $('stat').innerHTML=earOn?`Earbuds detected <em>· ${S.latMode==='auto'?earMs:S.lat} ms</em>`:(playing?'Playing':'Ready');
+}
+function setEar(on,ms){
+  if(on===earOn&&Math.abs(ms-earMs)<3)return;
+  earOn=on;earMs=ms;
+  if(S.latMode==='auto'){S.lat=on?Math.round(ms/5)*5:0;showLat();optSum();save()}
+  statusLeft();
+}
+async function probe(){
+  if(probing||playing)return;probing=true;
+  try{
+    if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;actx=new C({latencyHint:'interactive'})}
+    if(!('outputLatency' in actx))return;
+    if(actx.state!=='running')await actx.resume();
+    await new Promise(r=>setTimeout(r,300));
+    const ol=actx.outputLatency;
+    if(typeof ol==='number'&&ol>0){const ms=Math.round(ol*1000);setEar(ms>=EAR_MIN,ms)}
+    await actx.suspend();
+  }catch(e){}finally{probing=false}
+}
+['pointerdown','keydown'].forEach(t=>window.addEventListener(t,()=>probe(),{once:true,capture:true}));
+try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>setTimeout(probe,600))}catch(e){}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(probe,400)});
+setInterval(probe,15000);
 $('calBtn').onclick=async()=>{
   const was=playing,prevBpm=S.bpm,prevLat=S.lat||0,diffs=[];
   S.lat=0;showLat();if(S.bpm!==80)setBpm(80);if(!playing)start();
-  const p=dialog('Calibrate headphones',`<div id="calBody"><p>Put on the headphones you play with. After the count-in, tap the drum exactly when you hear each click.</p><button type="button" class="caltap" id="calTap">Tap</button><div class="calres" id="calRes">0 of 8 taps</div></div>`,
+  const p=dialog('Calibrate',`<div id="calBody"><p>Tap with each click you hear.</p><button type="button" class="caltap" id="calTap">Tap</button><div class="calres" id="calRes">0 of 8 taps</div></div>`,
     [{label:'Cancel'},{label:'Use this delay',cls:'pri',value:1,run:()=>{if(diffs.length<6){$('calRes').innerHTML='At least <b>6 taps</b> needed';return false}}}]);
   const med=()=>{const a=[...diffs].sort((x,y)=>x-y),m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
   $('calTap').onpointerdown=()=>{
@@ -699,11 +752,11 @@ $('calBtn').onclick=async()=>{
     $('calRes').innerHTML=`${diffs.length} of 8 taps · delay about <b>${ms} ms</b>`;
   };
   const ok=await p;
-  S.lat=ok?Math.max(0,Math.min(400,Math.round(med()*200)*5)):prevLat;
+  S.lat=ok?Math.max(0,Math.min(400,Math.round(med()*200)*5)):prevLat;if(ok)S.latMode='manual';
   showLat();optSum();save();
   if(was){if(prevBpm!==80)setBpm(prevBpm)}
   else{clearTimeout(rerenderT);stop();S.bpm=prevBpm;dropRender();ui();save()}
-  if(ok)toast(`Headphone delay set to ${S.lat} ms`);
+  if(ok)toast(`Latency ${S.lat} ms`);statusLeft();
 };
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 let taps=[];
@@ -734,6 +787,9 @@ $('add').onsubmit=e=>{
 /* ---------- "on the beat" motion: everything moves in counted steps ---------- */
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const killAnims=(...els)=>els.forEach(e=>e.getAnimations().forEach(a=>a.cancel()));
+/* n counts: every count is a short glide that settles, so it still moves on the beat but never jumps */
+const GLIDE='cubic-bezier(.22,.9,.28,1)';
+const beatFrames=(fn,n)=>Array.from({length:n+1},(_,i)=>Object.assign(fn(i/n),{offset:i/n,easing:GLIDE}));
 function ticks(host,n,ms){
   if(RM)return;
   host.querySelectorAll(':scope>.ticks').forEach(t=>t.remove());
@@ -745,19 +801,18 @@ function showOv(ov){
   const card=ov.firstElementChild;ov._seq=(ov._seq||0)+1;
   killAnims(ov,card);ov.style.pointerEvents='';ov.hidden=false;
   if(RM)return;
-  const o={duration:330,easing:'steps(3,jump-start)'};
-  ov.animate([{opacity:0},{opacity:1}],o);
-  card.animate([{transform:'scale(.7)',opacity:0},{transform:'none',opacity:1}],o);
-  ticks(card,3,110);
+  ov.animate(beatFrames(p=>({opacity:p}),3),{duration:360});
+  card.animate(beatFrames(p=>({transform:`scale(${.82+.18*p})`,opacity:Math.min(1,p*1.6)}),3),{duration:360});
+  ticks(card,3,120);
 }
 function hideOv(ov){
   const card=ov.firstElementChild,seq=ov._seq;
   const done=()=>{if(ov._seq!==seq)return;ov.hidden=true;killAnims(ov,card);ov.style.pointerEvents=''};
   if(RM){done();return Promise.resolve()}
   ov.style.pointerEvents='none';
-  const o={duration:220,easing:'steps(2,jump-end)',fill:'forwards'};
-  card.animate([{transform:'none',opacity:1},{transform:'scale(.7)',opacity:0}],o);
-  return ov.animate([{opacity:1},{opacity:0}],o).finished.catch(()=>{}).then(done);
+  const o={duration:240,fill:'forwards'};
+  card.animate(beatFrames(p=>({transform:`scale(${1-.14*p})`,opacity:1-p}),2),o);
+  return ov.animate(beatFrames(p=>({opacity:1-p}),2),o).finished.catch(()=>{}).then(done);
 }
 /* library navigation: old view steps out, new view steps in, four counts */
 function libGo(fid,dir){
@@ -769,11 +824,11 @@ function libGo(fid,dir){
   }
   lib.folder=fid;lib.menu=null;renderLib();box.scrollTop=0;
   if(RM)return;
-  const o={duration:440,easing:'steps(4,jump-end)'};
-  g.animate([{transform:'none'},{transform:`translateX(${-100*dir}%)`}],{...o,fill:'forwards'}).finished.catch(()=>{}).then(()=>g.remove());
-  box.animate([{transform:`translateX(${100*dir}%)`},{transform:'none'}],o);
-  $('crumbs').animate([{opacity:0},{opacity:1}],o);
-  ticks(card,4,110);
+  const o={duration:480};
+  g.animate(beatFrames(p=>({transform:`translateX(${-100*dir*p}%)`,opacity:1-p*.6}),4),{...o,fill:'forwards'}).finished.catch(()=>{}).then(()=>g.remove());
+  box.animate(beatFrames(p=>({transform:`translateX(${100*dir*(1-p)}%)`}),4),o);
+  $('crumbs').animate(beatFrames(p=>({opacity:p}),4),o);
+  ticks(card,4,120);
 }
 
 /* ---------- small dialogs (no native menus) ---------- */
@@ -825,7 +880,7 @@ function renderLib(){
     ...fs.map(f=>{const n=countIn(f.id);return `<li class="lrow" data-k="f" data-id="${f.id}"><div class="lline"><button type="button" class="lmain" data-a="open">${IC_F}<span class="nm">${esc(f.name)}</span><span class="meta">${n===1?'1 setlist':n+' setlists'}</span></button><button type="button" class="more" data-a="more" aria-label="More for ${esc(f.name)}">⋯</button></div>${menu('f',f.id)}</li>`}),
     ...ss.map(s=>`<li class="lrow${s.id===lib.sel?' sel':''}${s.id===active?' act':''}" data-k="s" data-id="${s.id}"><div class="lline"><button type="button" class="lmain" data-a="open">${IC_S}<span class="nm">${esc(s.name)}</span><span class="meta">${s.songs.length===1?'1 song':s.songs.length+' songs'}</span></button><button type="button" class="more" data-a="more" aria-label="More for ${esc(s.name)}">⋯</button></div>${menu('s',s.id)}</li>`)
   ];
-  $('lrows').innerHTML=rows.join('')||`<li class="lempty">${lib.folder?'This folder is empty.':'No setlists yet. Create one, or import from your other device or from forScore.'}</li>`;
+  $('lrows').innerHTML=rows.join('')||`<li class="lempty">${lib.folder?'This folder is empty.':'No setlists yet.'}</li>`;
   $('lBack').hidden=!lib.folder;
   $('nFolder').disabled=depth(lib.folder)>=MAXD;
   $('nFolder').title=depth(lib.folder)>=MAXD?'Folders go up to 3 levels deep':'New folder';
@@ -946,8 +1001,8 @@ async function mergeDialog(srcId,dstId){
   let keep=false;
   const grab=b=>{keep=b.querySelector('#dKeep').checked};
   const where=await dialog('Merge setlists?',
-    `<p>Add the ${src.songs.length===1?'1 song':src.songs.length+' songs'} of “${esc(src.name)}” to “${esc(dst.name)}” (${dst.songs.length===1?'1 song':dst.songs.length+' songs'}). Should they go before or after its songs?</p>
-     <label class="chk"><input type="checkbox" id="dKeep"> Keep “${esc(src.name)}” as its own setlist</label>`,
+    `<p>${src.songs.length===1?'1 song':src.songs.length+' songs'} from “${esc(src.name)}” into “${esc(dst.name)}”.</p>
+     <label class="chk"><input type="checkbox" id="dKeep"> Keep “${esc(src.name)}”</label>`,
     [{label:'Cancel'},{label:'Add before',cls:'pri',value:'before',run:grab},{label:'Add after',cls:'pri',value:'after',run:grab}]);
   if(!where)return;
   const copies=src.songs.map(s=>song(s.name,s.bpm,s.meter));
@@ -1037,7 +1092,7 @@ async function decode(code){
 }
 $('syncBtn').onclick=async()=>{
   const code=await encode(payload(null));
-  const p=dialog('Sync code',`<p>Copy this code and paste it on your other device under Library → Import. Setlists with the same name and origin are updated to the newer version, nothing is deleted.</p><label class="fld" style="margin-top:12px">Code for ${L.setlists.length} setlist(s)<textarea id="dCode" readonly>${esc(code)}</textarea></label>`,
+  const p=dialog('Sync code',`<p>Paste it on your other device under Import.</p><label class="fld" style="margin-top:12px">${L.setlists.length} setlist(s)<textarea id="dCode" readonly>${esc(code)}</textarea></label>`,
     [...(navigator.share?[{label:'Share',run:()=>{navigator.share({text:code}).catch(()=>{});return false}}]:[]),{label:'Copy',cls:'pri',run:b=>{const ta=b.querySelector('#dCode');(navigator.clipboard?navigator.clipboard.writeText(code):Promise.reject()).then(()=>toast('Sync code copied')).catch(()=>{ta.focus();ta.select();toast('Select the code and copy it')});return false}},{label:'Done'}]);
   setTimeout(()=>{const ta=$('dCode');if(ta){ta.focus();ta.select()}},80);
   await p;
@@ -1098,7 +1153,7 @@ async function importText(text,fname,name,bpm0){
 let pendingFile=null;
 $('impBtn').onclick=async()=>{
   pendingFile=null;
-  const ok=await dialog('Import',`<p>Paste a sync code from your other device, or a setlist that you shared from forScore as a text list. You can also choose a file (.json, .txt or .4ss).</p>
+  const ok=await dialog('Import',`<p>Sync code, forScore text list or file.</p>
     <label class="fld" style="margin-top:12px">Code or text list<textarea id="dTxt" placeholder="BBC1.… or one song per line"></textarea></label>
     <div class="two" style="margin-top:10px"><label class="fld">Name (for a text list)<input id="dName" placeholder="e.g. Spring concert" autocomplete="off"></label><label class="fld">Default tempo<input id="dBpm" type="number" min="30" max="300" value="120" inputmode="numeric"></label></div>`,
     [{label:'Choose file…',run:()=>{$('file').value='';$('file').click();return false}},{label:'Cancel'},{label:'Import',cls:'pri',value:1,run:b=>{pendingFile={text:b.querySelector('#dTxt').value,name:b.querySelector('#dName').value.trim(),bpm:+b.querySelector('#dBpm').value};if(!pendingFile.text.trim())return false}}]);
@@ -1135,10 +1190,16 @@ const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='M
 $('install').hidden=standalone||!ios;
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
   /* new version installed: reload once, never in the middle of playing */
-  const hadCtl=!!navigator.serviceWorker.controller;let pend=false;
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl)return;if(!playing&&$('lib').hidden===false&&lib.mode==='start')location.reload();else pend=true});
-  audio.addEventListener('pause',()=>{if(pend)setTimeout(()=>{if(!playing)location.reload()},500)});
-  navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Ready offline';$('off').classList.add('ok')}).catch(()=>{$('off').textContent='Offline mode unavailable'});
+  const hadCtl=!!navigator.serviceWorker.controller;
+  /* a newer version took over in the background: reload right away on the start screen, otherwise ask */
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!hadCtl)return;if(!playing&&$('lib').hidden===false&&lib.mode==='start')location.reload();else $('upd').hidden=false});
+  $('upd').onclick=()=>location.reload();
+  navigator.serviceWorker.register('sw.js').then(reg=>{
+    const check=()=>{try{reg.update()}catch(e){}};
+    setInterval(check,30*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check()});
+    return navigator.serviceWorker.ready;
+  }).then(()=>{$('off').textContent='Ready offline';$('off').classList.add('ok')}).catch(()=>{$('off').textContent='Offline mode unavailable'});
 }else $('off').hidden=true;
 
 if(active&&!SL()){active=null;cur=-1}
