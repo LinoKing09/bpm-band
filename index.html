@@ -163,6 +163,19 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
 .lmenu .danger{color:var(--red);border-color:var(--red)}
 .lmenu .arm{background:var(--red);color:#fff}
 .lempty{padding:24px 6px;color:var(--mute)}
+.lrows,.crumbs{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.lrow.dragging{opacity:.35}
+.lrow.drop .lmain{background:var(--tint);box-shadow:inset 0 0 0 2px var(--red)}
+.lrow.drop.merge .lmain{box-shadow:inset 0 0 0 2px var(--brass);background:color-mix(in srgb,var(--brass) 14%,transparent)}
+.crumbs button.drop{color:var(--red);box-shadow:inset 0 0 0 2px var(--red)}
+.ghost-drag{position:fixed;left:0;top:0;z-index:50;pointer-events:none;display:flex;align-items:center;gap:8px;max-width:70vw;padding:10px 14px;border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 10px 28px rgb(0 0 0/.3)}
+.ghost-drag svg{width:20px;height:20px;flex:none}
+.ghost-drag span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghost-drag em{font-style:normal;font-weight:400;opacity:.75;white-space:nowrap}
+.lhint{flex-basis:100%;margin:0 0 2px;font-size:13px;color:var(--mute)}
+.chk{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:15px;color:var(--ink)}
+.chk input{width:20px;height:20px;accent-color:var(--red)}
+body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .ltools{display:flex;flex-wrap:wrap;gap:6px}
 .ltools button{min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:15px}
 .lfoot{display:grid;gap:6px}
@@ -242,6 +255,7 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
     <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
     <ul class="lrows" id="lrows"></ul>
     <div class="ltools">
+      <p class="lhint">Hold and drag a setlist or folder onto a folder to move it. Drop a setlist onto another one to merge them.</p>
       <button type="button" id="nFolder">+ Folder</button>
       <button type="button" id="nSetlist">+ Setlist</button>
       <button type="button" id="impBtn">Import</button>
@@ -613,8 +627,9 @@ function renderLib(){
   $('nFolder').title=depth(lib.folder)>=MAXD?'Folders go up to 3 levels deep':'';
   $('loadBtn').disabled=!L.setlists.some(s=>s.id===lib.sel);
 }
-$('crumbs').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;lib.folder=b.dataset.f||null;lib.menu=null;renderLib()};
+$('crumbs').onclick=e=>{if(drag.suppress)return;const b=e.target.closest('[data-f]');if(!b)return;lib.folder=b.dataset.f||null;lib.menu=null;renderLib()};
 $('lrows').onclick=async e=>{
+  if(drag.suppress)return;
   const b=e.target.closest('button');if(!b)return;
   const li=b.closest('.lrow'),k=li.dataset.k,id=li.dataset.id,a=b.dataset.a;
   const item=k==='f'?folder(id):L.setlists.find(s=>s.id===id);
@@ -643,6 +658,105 @@ $('lrows').onclick=async e=>{
     lib.menu=null;save();renderLib();renderList();ui();
   }
 };
+/* ---------- hold and drag: move into folders, merge setlists ---------- */
+const drag={timer:null,on:false,src:null,ghost:null,x0:0,y0:0,cx:0,cy:0,target:null,suppress:false,raf:0};
+const HOLD=450;
+function canMoveTo(fid){
+  const s=drag.src;
+  if(s.k==='s')return L.setlists.find(x=>x.id===s.id).folder!==fid;
+  return folder(s.id).parent!==fid&&!subtree(s.id).includes(fid)&&depth(fid)+height(s.id)<=MAXD;
+}
+function dropTarget(x,y){
+  const el=document.elementFromPoint(x,y);if(!el)return null;
+  const crumb=el.closest('#crumbs [data-f]');
+  if(crumb){const fid=crumb.dataset.f||null;return canMoveTo(fid)?{kind:'move',fid,el:crumb}:null}
+  const row=el.closest('#lrows .lrow');if(!row||row.dataset.id===drag.src.id)return null;
+  if(row.dataset.k==='f')return canMoveTo(row.dataset.id)?{kind:'move',fid:row.dataset.id,el:row}:null;
+  return drag.src.k==='s'?{kind:'merge',id:row.dataset.id,el:row}:null;
+}
+function dragMove(x,y){
+  drag.cx=x;drag.cy=y;
+  if(drag.ghost)drag.ghost.style.transform=`translate(${x}px,${y}px) translate(-30%,-140%)`;
+  const t=dropTarget(x,y);
+  if(drag.target&&(!t||t.el!==drag.target.el))drag.target.el.classList.remove('drop','merge');
+  if(t){t.el.classList.add('drop');t.el.classList.toggle('merge',t.kind==='merge')}
+  drag.target=t;
+}
+function autoScroll(){
+  if(!drag.on)return;
+  const box=$('lrows'),r=box.getBoundingClientRect(),before=box.scrollTop;
+  if(drag.cy<r.top+48)box.scrollTop-=10;else if(drag.cy>r.bottom-48)box.scrollTop+=10;
+  if(box.scrollTop!==before)dragMove(drag.cx,drag.cy);
+  drag.raf=requestAnimationFrame(autoScroll);
+}
+function dragStart(){
+  drag.timer=null;
+  const s=drag.src,item=s.k==='f'?folder(s.id):L.setlists.find(x=>x.id===s.id);if(!item)return;
+  drag.on=true;lib.menu=null;
+  s.li.classList.add('dragging');document.body.classList.add('dragmode');
+  const g=document.createElement('div');g.className='ghost-drag';
+  g.innerHTML=(s.k==='f'?IC_F:IC_S)+`<span>${esc(item.name)}</span>`;
+  document.body.append(g);drag.ghost=g;
+  try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}
+  dragMove(drag.cx,drag.cy);drag.raf=requestAnimationFrame(autoScroll);
+}
+function dragEnd(commit){
+  cancelAnimationFrame(drag.raf);
+  const t=drag.target,s=drag.src;
+  if(drag.ghost)drag.ghost.remove();
+  if(t)t.el.classList.remove('drop','merge');
+  if(s&&s.li)s.li.classList.remove('dragging');
+  document.body.classList.remove('dragmode');
+  drag.on=false;drag.ghost=null;drag.target=null;drag.src=null;
+  drag.suppress=true;setTimeout(()=>drag.suppress=false,400);
+  if(!commit||!t)return;
+  if(t.kind==='move')return moveItem(s.k,s.id,t.fid);
+  mergeDialog(s.id,t.id);
+}
+function moveItem(k,id,fid){
+  const item=k==='f'?folder(id):L.setlists.find(x=>x.id===id);if(!item)return;
+  if(k==='f')item.parent=fid;else item.folder=fid;
+  touch(item);save();renderLib();renderList();
+  toast(`Moved “${item.name}” to ${fid?folder(fid).name:'Library'}`);
+}
+$('lrows').addEventListener('pointerdown',e=>{
+  if(e.button>0||drag.on)return;
+  const m=e.target.closest('.lmain');if(!m)return;
+  const li=m.closest('.lrow');
+  drag.src={k:li.dataset.k,id:li.dataset.id,li};
+  drag.x0=drag.cx=e.clientX;drag.y0=drag.cy=e.clientY;
+  clearTimeout(drag.timer);drag.timer=setTimeout(dragStart,HOLD);
+});
+window.addEventListener('pointermove',e=>{
+  if(drag.timer){drag.cx=e.clientX;drag.cy=e.clientY;if(Math.hypot(e.clientX-drag.x0,e.clientY-drag.y0)>8){clearTimeout(drag.timer);drag.timer=null}}
+  else if(drag.on)dragMove(e.clientX,e.clientY);
+});
+window.addEventListener('pointerup',()=>{clearTimeout(drag.timer);drag.timer=null;if(drag.on)dragEnd(true)});
+window.addEventListener('pointercancel',()=>{clearTimeout(drag.timer);drag.timer=null;if(drag.on)dragEnd(false)});
+/* while dragging, the finger must not scroll the page (iOS) */
+document.addEventListener('touchmove',e=>{if(drag.on)e.preventDefault()},{passive:false});
+$('lrows').addEventListener('contextmenu',e=>{if(drag.on||drag.timer)e.preventDefault()});
+async function mergeDialog(srcId,dstId){
+  const src=L.setlists.find(x=>x.id===srcId),dst=L.setlists.find(x=>x.id===dstId);if(!src||!dst)return;
+  let keep=false;
+  const grab=b=>{keep=b.querySelector('#dKeep').checked};
+  const where=await dialog('Merge setlists?',
+    `<p>Add the ${src.songs.length===1?'1 song':src.songs.length+' songs'} of “${esc(src.name)}” to “${esc(dst.name)}” (${dst.songs.length===1?'1 song':dst.songs.length+' songs'}). Should they go before or after its songs?</p>
+     <label class="chk"><input type="checkbox" id="dKeep"> Keep “${esc(src.name)}” as its own setlist</label>`,
+    [{label:'Cancel'},{label:'Add before',cls:'pri',value:'before',run:grab},{label:'Add after',cls:'pri',value:'after',run:grab}]);
+  if(!where)return;
+  const copies=src.songs.map(s=>song(s.name,s.bpm,s.meter));
+  const wasActiveDst=active===dst.id;
+  dst.songs=where==='before'?[...copies,...dst.songs]:[...dst.songs,...copies];
+  if(wasActiveDst&&cur>=0&&where==='before')cur+=copies.length;
+  touch(dst);
+  if(!keep){
+    L.setlists=L.setlists.filter(x=>x.id!==src.id);
+    if(active===src.id){active=dst.id;cur=-1}
+  }
+  lib.sel=dst.id;save();renderLib();renderList();ui();
+  toast(`Merged into “${dst.name}”: ${copies.length} song(s) added ${where}`);
+}
 function moveDialog(k,id){
   const own=k==='f'?subtree(id):[],h=k==='f'?height(id):0;
   const cur0=k==='f'?folder(id).parent:L.setlists.find(s=>s.id===id).folder;
