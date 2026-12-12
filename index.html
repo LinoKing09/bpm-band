@@ -468,10 +468,29 @@ function render(withCount){
 }
 const audio=new Audio();
 audio.preload='auto';audio.setAttribute('playsinline','');audio.setAttribute('webkit-playsinline','');
+let lastStart=-1e9;
 let R=null,playing=false,loops=0,lastIdx=-1,wl=null,rerenderT=null;
-function load(r){const old=R;R=r;audio.src=r.url;if(old)setTimeout(()=>URL.revokeObjectURL(old.url),2000)}
+function load(r){const old=R;R=r;audio.src=r.url;clk.ok=false;if(old)setTimeout(()=>URL.revokeObjectURL(old.url),2000)}
+/* Safari reports the playback position in coarse steps, so the pads would stutter.
+   A smooth clock runs on performance.now() and is gently pulled to the media position whenever that moves. */
+const clk={ok:false,base:0,lastCt:-1,adj:0,out:0};
+function mediaTime(){
+  const now=performance.now()/1000,ct=audio.currentTime;
+  if(!clk.ok||audio.paused){clk.base=now-ct;clk.lastCt=ct;clk.adj=0;clk.out=ct;clk.ok=!audio.paused;return ct}
+  if(ct!==clk.lastCt){
+    const err=ct-(now-clk.base);
+    if(Math.abs(err)>0.3){clk.base=now-ct;clk.adj=0;clk.out=ct}  /* seek or loop: jump */
+    else clk.adj=err;                                              /* otherwise: ease towards it */
+    clk.lastCt=ct;
+  }
+  const step=clk.adj*0.2;clk.base-=step;clk.adj-=step;
+  clk.out=Math.max(clk.out,now-clk.base);                         /* never run backwards */
+  return clk.out;
+}
+['playing','seeked','pause','emptied'].forEach(ev=>audio.addEventListener(ev,()=>{clk.ok=false}));
 function play(){audio.play().catch(err=>{$('stat').textContent='Playback blocked, tap Start';console.warn(err)})}
 function start(){
+  lastStart=performance.now();
   if(!R||!R.countSec&&+S.count)load(render(true));
   loops=0;lastIdx=-1;
   try{audio.currentTime=0}catch(e){}
@@ -486,13 +505,13 @@ function changed(){
   clearTimeout(rerenderT);
   rerenderT=setTimeout(()=>{load(render(false));loops=0;lastIdx=-1;play()},250);
 }
-audio.addEventListener('playing',()=>{playing=true;setMS('playing');wake();ui()});
+audio.addEventListener('playing',()=>{try{actx&&actx.state==='running'&&actx.suspend()}catch(e){}playing=true;setMS('playing');wake();ui()});
 audio.addEventListener('pause',()=>{if(audio.ended)return;playing=false;setMS('paused');try{wl&&wl.release()}catch(e){}wl=null;clearPads();ui()});
 audio.addEventListener('ended',()=>{loops++;try{audio.currentTime=R.countSec}catch(e){}play()});
 function clearPads(){for(const p of $('beats').children)p.classList.remove('on','cnt');$('drum').classList.remove('hit','one');lastIdx=-1}
 function frame(){
   if(playing&&R){
-    const t=audio.currentTime-(S.lat||0)/1000;if(t<0){requestAnimationFrame(frame);return}
+    const t=mediaTime()-(S.lat||0)/1000;if(t<0){requestAnimationFrame(frame);return}
     const c=t<R.countSec,tb=c?t:t-R.countSec,b=Math.floor(tb/R.spb+1e-4),i=b%R.n,key=(c?'c':'b')+b;
     if(key!==lastIdx){
       lastIdx=key;
@@ -722,7 +741,7 @@ function setEar(on,ms){
   statusLeft();
 }
 async function probe(){
-  if(probing||playing)return;probing=true;
+  if(probing||playing||!audio.paused||performance.now()-lastStart<3000)return;probing=true;
   try{
     if(!actx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return;actx=new C({latencyHint:'interactive'})}
     if(!('outputLatency' in actx))return;
@@ -733,7 +752,7 @@ async function probe(){
     await actx.suspend();
   }catch(e){}finally{probing=false}
 }
-['pointerdown','keydown'].forEach(t=>window.addEventListener(t,()=>probe(),{once:true,capture:true}));
+['click','keydown'].forEach(t=>window.addEventListener(t,()=>setTimeout(probe,0),{once:true}));
 try{navigator.mediaDevices&&navigator.mediaDevices.addEventListener('devicechange',()=>setTimeout(probe,600))}catch(e){}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')setTimeout(probe,400)});
 setInterval(probe,15000);
@@ -745,7 +764,7 @@ $('calBtn').onclick=async()=>{
   const med=()=>{const a=[...diffs].sort((x,y)=>x-y),m=a.length>>1;return a.length%2?a[m]:(a[m-1]+a[m])/2};
   $('calTap').onpointerdown=()=>{
     if(!playing||!R)return;
-    const tb=audio.currentTime-R.countSec;if(tb<0)return;
+    const tb=mediaTime()-R.countSec;if(tb<0)return;
     let d=((tb%R.spb)+R.spb)%R.spb;if(d>R.spb*0.8)d-=R.spb;
     diffs.push(d);if(diffs.length>8)diffs.shift();
     const ms=Math.max(0,Math.round(med()*1000));
