@@ -41,11 +41,12 @@ h1{font:800 clamp(20px,2.6vw,28px)/1.1 var(--disp);letter-spacing:-.03em;margin:
 .tempo{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;align-items:center;gap:10px;margin-top:18px}
 .step{width:54px;height:54px;border-radius:50%;border:1.5px solid var(--line);background:var(--panel);font:600 15px var(--disp);letter-spacing:-.02em}
 .step:active,.chips button:active,.transport button:active,.ib:active{transform:translateY(1px)}
-.bpm{position:relative;justify-self:center;width:clamp(200px,30vw,300px);aspect-ratio:1;border-radius:50%;display:grid;place-content:center;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none;outline-offset:16px;text-align:center;line-height:.9;color:#121212;background:radial-gradient(circle at 38% 30%,#ffffff,#eceae4 55%,#d4d1c8);box-shadow:0 0 0 8px var(--chrome),0 0 0 10px #d9d9d6,0 0 0 13px #4a4a48,0 20px 44px rgb(0 0 0/.55)}
+.bpm{position:relative;justify-self:center;width:clamp(200px,30vw,300px);aspect-ratio:1;border-radius:50%;display:grid;place-content:center;touch-action:pan-y;cursor:grab;-webkit-user-select:none;user-select:none;outline-offset:16px;text-align:center;line-height:.9;color:#121212;background:radial-gradient(circle at 38% 30%,#ffffff,#eceae4 55%,#d4d1c8);box-shadow:0 0 0 8px var(--chrome),0 0 0 10px #d9d9d6,0 0 0 13px #4a4a48,0 20px 44px rgb(0 0 0/.55)}
 .bpm output,.bpm small{position:relative;z-index:1;pointer-events:none}
 .bpm output{display:block;font:800 clamp(56px,8.5vw,92px)/.9 var(--disp);letter-spacing:-.05em;font-variant-numeric:tabular-nums}
 .bpm small{margin-top:8px;font-weight:600;font-size:13px;color:#5a5852}
 .bpm.turning{cursor:grabbing}
+.bpm.turning .dial{filter:brightness(.7)}
 .dial,.dot{position:absolute;inset:0;border-radius:50%;pointer-events:none;transform:rotate(var(--rot,0deg));transition:transform .12s ease-out}
 .bpm.turning .dial,.bpm.turning .dot{transition:none}
 .dial{inset:5px;background:repeating-conic-gradient(from -.8deg,rgb(18 18 18/.34) 0deg 1.6deg,transparent 1.6deg 6deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 14px),#000 calc(100% - 13px));mask:radial-gradient(closest-side,transparent calc(100% - 14px),#000 calc(100% - 13px))}
@@ -241,7 +242,7 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
     <div class="tempo">
       <button class="step x5" id="m5" type="button">−5</button>
       <button class="step" id="m1" type="button">−1</button>
-      <div class="bpm" id="drum" role="slider" tabindex="0" aria-label="Tempo, turn to change" aria-valuemin="30" aria-valuemax="300" aria-valuenow="120"><div class="dial" aria-hidden="true"></div><div class="dot" aria-hidden="true"></div><output id="bpm">120</output><small>turn to set tempo</small></div>
+      <div class="bpm" id="drum" role="slider" tabindex="0" aria-label="Tempo, turn the rim to change" aria-valuemin="30" aria-valuemax="300" aria-valuenow="120"><div class="dial" aria-hidden="true"></div><div class="dot" aria-hidden="true"></div><output id="bpm">120</output><small>turn the rim</small></div>
       <button class="step" id="p1" type="button">+1</button>
       <button class="step x5" id="p5" type="button">+5</button>
     </div>
@@ -626,14 +627,50 @@ function dialRot(){const d=$('drum');d.style.setProperty('--rot',(S.bpm*STEP+dia
     if((S.bpm>=300&&dialAcc>0)||(S.bpm<=30&&dialAcc<0))dialAcc=0;
     dialRot();
   };
-  d.addEventListener('pointerdown',e=>{if(e.button>0)return;turning=true;pid=e.pointerId;lastA=ang(e);d.classList.add('turning');try{d.setPointerCapture(pid)}catch(_){}});
+  d.addEventListener('pointerdown',e=>{if(e.button>0||e.pointerType==='touch')return;turning=true;pid=e.pointerId;lastA=ang(e);d.classList.add('turning');try{d.setPointerCapture(pid)}catch(_){}});
   d.addEventListener('pointermove',e=>{
-    if(!turning||e.pointerId!==pid)return;
+    if(!turning||e.pointerId!==pid||e.pointerType==='touch')return;
     const r=d.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);
     if(Math.hypot(dx,dy)<r.width*0.12)return;
     const a=ang(e);let delta=a-lastA;if(delta>180)delta-=360;if(delta<-180)delta+=360;lastA=a;turn(delta);
   });
   const end=()=>{if(!turning)return;turning=false;d.classList.remove('turning');dialAcc=0;dialRot()};
+  /* touch: tell a turn from a scroll at the start of the gesture.
+     Rim: moving along the rim turns, moving towards or away from the centre scrolls.
+     Centre: a vertical swipe scrolls, anything else turns. Holding still for a moment grabs the dial anywhere.
+     Undecided moves are never cancelled, so the browser's own scrolling (with momentum) takes over when it should. */
+  const SLOP=6,HOLD_MS=280,RIM=0.62;
+  let g=null;
+  const classify=(x0,y0,x,y)=>{
+    const r=d.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,R=r.width/2;
+    const sx=x0-cx,sy=y0-cy,sr=Math.hypot(sx,sy),dx=x-x0,dy=y-y0,dist=Math.hypot(dx,dy);
+    const vertical=Math.abs(dy)>1.4*Math.abs(dx);
+    if(sr/R>RIM){const radial=Math.abs(dx*sx+dy*sy)/(sr*dist);return radial<0.6?'dial':(vertical?'scroll':'dial')}
+    return vertical?'scroll':'dial';
+  };
+  const grab=()=>{g.mode='dial';turning=true;d.classList.add('turning')};
+  d.addEventListener('touchstart',e=>{
+    if(e.touches.length>1){if(g&&g.mode==='dial')end();g=null;return}
+    const t=e.changedTouches[0];
+    g={id:t.identifier,x0:t.clientX,y0:t.clientY,mode:null,lastA:ang(t)};
+    g.hold=setTimeout(()=>{if(g&&!g.mode){grab();haptic(false)}},HOLD_MS);
+  },{passive:true});
+  d.addEventListener('touchmove',e=>{
+    if(!g||g.mode==='scroll')return;
+    const t=[...e.changedTouches].find(x=>x.identifier===g.id);if(!t)return;
+    if(!g.mode){
+      if(Math.hypot(t.clientX-g.x0,t.clientY-g.y0)<SLOP)return;
+      clearTimeout(g.hold);
+      if(classify(g.x0,g.y0,t.clientX,t.clientY)==='scroll'){g.mode='scroll';return}
+      grab();
+    }
+    if(e.cancelable)e.preventDefault();
+    const a=ang(t);let delta=a-g.lastA;if(delta>180)delta-=360;if(delta<-180)delta+=360;g.lastA=a;
+    const r=d.getBoundingClientRect();if(Math.hypot(t.clientX-(r.left+r.width/2),t.clientY-(r.top+r.height/2))<r.width*0.08)return;
+    turn(delta);
+  },{passive:false});
+  const tEnd=e=>{if(!g)return;if(e.touches&&[...e.touches].some(x=>x.identifier===g.id))return;clearTimeout(g.hold);if(g.mode==='dial')end();g=null};
+  d.addEventListener('touchend',tEnd);d.addEventListener('touchcancel',tEnd);
   d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end);d.addEventListener('lostpointercapture',end);
   d.addEventListener('wheel',e=>{e.preventDefault();const n=Math.sign(e.deltaY||e.deltaX);if(n){setBpm(S.bpm-n);haptic(S.bpm===30||S.bpm===300)}},{passive:false});
   d.addEventListener('keydown',e=>{const k={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:5,PageDown:-5}[e.key];if(!k)return;e.preventDefault();e.stopPropagation();setBpm(S.bpm+k);haptic(false)});
