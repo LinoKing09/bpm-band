@@ -53,7 +53,15 @@ input[type=range]{width:100%;accent-color:var(--red);height:32px;margin:6px 0 4p
 #play.run{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .status{margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--panel);border:1px solid var(--line);font-size:15px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .status b{font-variant-numeric:tabular-nums}
-.opts{display:grid;gap:12px;margin-top:20px;padding:16px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.opts{margin-top:20px;border-radius:16px;background:var(--panel);border:1px solid var(--line)}
+.opthead{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center;min-height:58px;padding:12px 16px;border:0;border-radius:16px;background:none;text-align:left}
+.optt{font-weight:600}
+.optsum{color:var(--mute);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.chev{color:var(--mute);font-size:18px;transition:transform .2s}
+.opthead[aria-expanded=true] .chev{transform:rotate(180deg)}
+.optbody{display:grid;gap:12px;padding:14px 16px 16px;border-top:1px solid var(--line)}
+.optbody[hidden]{display:none}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
 .row{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:center}
 .row>span{font-weight:600;font-size:15px}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
@@ -187,11 +195,14 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
     </div>
     <div class="status"><span id="stat">Ready</span><b id="bar"></b></div>
     <div class="opts">
-      <div class="row"><span>Time signature</span><div class="mpick" id="mpMain"></div></div>
-      <div class="row"><span>Subdivision</span><div class="chips" id="subs"></div></div>
-      <div class="row"><span>Count-in</span><div class="chips" id="counts"></div></div>
-      <div class="row"><span>Sound</span><div class="chips" id="sounds"></div></div>
-      <div class="row"><span>Volume</span><input type="range" id="vol" min="0.05" max="1" step="0.05" aria-label="Volume"></div>
+      <button type="button" class="opthead" id="optToggle" aria-expanded="false" aria-controls="optBody"><span class="optt">Settings</span><span class="optsum" id="optSum"></span><span class="chev" aria-hidden="true">▾</span></button>
+      <div class="optbody" id="optBody" hidden>
+        <div class="row"><span>Time signature</span><div class="mpick" id="mpMain"></div></div>
+        <div class="row"><span>Subdivision</span><div class="chips" id="subs"></div></div>
+        <div class="row"><span>Count-in</span><div class="chips" id="counts"></div></div>
+        <div class="row"><span>Sound</span><div class="chips" id="sounds"></div></div>
+        <div class="row"><span>Volume</span><input type="range" id="vol" min="0.05" max="1" step="0.05" aria-label="Volume"></div>
+      </div>
     </div>
   </section>
 
@@ -276,7 +287,7 @@ function patFor(m){
 const okMeter=m=>{const[n,d]=String(m).split('/').map(Number);return NUMS.includes(n)&&DENS.includes(d)};
 const SUBS=[['1','Quarter'],['2','Eighths'],['3','Triplets'],['4','16ths'],['sw','Swing']];
 const COUNTS=[['0','Off'],['1','1 bar'],['2','2 bars']];
-const SOUNDS=[['klick','Click'],['holz','Woodblock'],['piep','Beep']];
+const SOUNDS=[['klick','Click'],['holz','Woodblock'],['piep','Beep'],['voice','Voice']];
 const SAMPLE=[['In the Mood',172,'4/4'],['Take the A Train',160,'4/4'],['Fly Me to the Moon',120,'4/4'],['Watermelon Man',132,'4/4'],['Take Five',172,'5/4'],['Sing, Sing, Sing',216,'4/4']];
 const song=(name,bpm,meter)=>({id:uid(),name,bpm,meter});
 
@@ -328,6 +339,20 @@ function wave(kind){
   }
   return waves[k]=w;
 }
+/* counting voice: "one" … "sixteen", 16 kHz samples in voice.bin (cached for offline use) */
+let VOICE=null;const vcache={};
+const voiceReady=Promise.all([fetch('voice.json').then(r=>r.json()),fetch('voice.bin').then(r=>r.arrayBuffer())])
+  .then(([ix,buf])=>{const pcm=new Int16Array(buf);VOICE=ix.words.map(([o,l])=>Float32Array.from(pcm.subarray(o,o+l),x=>x/32768));return true})
+  .catch(e=>{console.warn('voice',e);return false});
+/* a word longer than the beat is sped up so it never runs into the next count */
+function voiceWave(num,spb){
+  const w=VOICE[(num-1)%VOICE.length],max=Math.floor(spb*0.9*SR);
+  if(w.length<=max)return w;
+  const k=num+'@'+max;if(vcache[k])return vcache[k];
+  const out=new Float32Array(max),r=(w.length-1)/(max-1);
+  for(let i=0;i<max;i++){const x=i*r,j=x|0,f=x-j;out[i]=w[j]*(1-f)+(w[j+1]||0)*f}
+  return vcache[k]=out;
+}
 function offs(){if(S.sub==='sw')return[0,2/3];const k=+S.sub;return Array.from({length:k},(_,i)=>i/k)}
 function render(withCount){
   const spb=60/S.bpm,n=S.pat.length,barSec=n*spb;
@@ -338,13 +363,16 @@ function render(withCount){
   w(0,'RIFF');v.setUint32(4,36+ns*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
   v.setUint32(24,SR,true);v.setUint32(28,SR*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,ns*2,true);
   const g=S.vol*32767;
-  const add=(wv,t)=>{const s0=Math.round(t*SR);for(let j=0;j<wv.length&&s0+j<ns;j++){const x=pcm[s0+j]+wv[j]*g;pcm[s0+j]=x>32767?32767:x<-32768?-32768:x}};
-  for(let b=0;b<cBars*n;b++)add(wave(b%n===0?'3':'1'),b*spb);
-  const o=offs().filter(x=>x>0),ws=wave('s'),wl=[null,wave('1'),wave('2'),wave('3')];
+  const add=(wv,t,k=1)=>{const s0=Math.round(t*SR),gk=g*k;for(let j=0;j<wv.length&&s0+j<ns;j++){const x=pcm[s0+j]+wv[j]*gk;pcm[s0+j]=x>32767?32767:x<-32768?-32768:x}};
+  const voice=S.sound==='voice'&&VOICE,VG={3:0.95,2:0.8,1:0.68};
+  const ws=wave('s'),wl=[null,wave('1'),wave('2'),wave('3')];
+  const beat=(lv,num,t)=>voice?add(voiceWave(num,spb),t,VG[lv]):add(wl[lv],t);
+  for(let b=0;b<cBars*n;b++)beat(b%n===0?3:1,b%n+1,b*spb);
+  const o=offs().filter(x=>x>0);
   for(let bar=0;bar<bBars;bar++)for(let i=0;i<n;i++){
     const t0=(cBars*n+bar*n+i)*spb;
-    if(S.pat[i])add(wl[S.pat[i]],t0);
-    for(const x of o)add(ws,t0+x*spb);
+    if(S.pat[i])beat(S.pat[i],i+1,t0);
+    for(const x of o)add(ws,t0+x*spb,voice?0.7:1);
   }
   return{url:URL.createObjectURL(new Blob([buf],{type:'audio/wav'})),countSec:cBars*barSec,spb,n,bBars};
 }
@@ -427,7 +455,7 @@ function meterPicker(host,onChange){
   return{set(m){[n,d]=String(m).split('/').map(Number);wn.set(n);wd.set(d)},get:()=>wn.get()+'/'+wd.get()};
 }
 const mpMain=meterPicker($('mpMain'),m=>setMeter(m));
-function setMeter(m){if(m===S.meter)return;S.meter=m;S.pat=patFor(m);pads();ui();save();changed()}
+function setMeter(m){if(m===S.meter)return;S.meter=m;S.pat=patFor(m);pads();ui();optSum();save();changed()}
 
 /* ---------- main screen ---------- */
 function chips(el,opts,val,pick){
@@ -454,7 +482,17 @@ function ui(){
   if(document.activeElement!==$('fBpm'))$('fBpm').value=S.bpm;
   meta();
 }
+const lab=(arr,v)=>(arr.find(x=>x[0]===v)||['',''])[1];
+function optSum(){
+  $('optSum').textContent=[S.meter,lab(SUBS,S.sub),S.count==='0'?'No count-in':'Count-in '+lab(COUNTS,S.count),lab(SOUNDS,S.sound)].join(' · ');
+}
+function setOpts(open){
+  S.optsOpen=open;$('optBody').hidden=!open;$('optToggle').setAttribute('aria-expanded',open);
+  if(open)mpMain.set(S.meter);
+}
+$('optToggle').onclick=()=>{setOpts(!S.optsOpen);save()};
 function renderOpts(){
+  optSum();
   chips($('subs'),SUBS,S.sub,v=>{S.sub=v;renderOpts();save();changed()});
   chips($('counts'),COUNTS,S.count,v=>{S.count=v;renderOpts();save();if(!playing)dropRender()});
   chips($('sounds'),SOUNDS,S.sound,v=>{S.sound=v;renderOpts();save();changed()});
@@ -486,7 +524,7 @@ function loadSong(i){
   const was=playing;
   cur=i;S.bpm=s.bpm;S.meter=s.meter;S.pat=patFor(s.meter);
   dropRender();
-  pads();renderList();ui();save();mpMain.set(S.meter);
+  pads();renderList();ui();optSum();save();mpMain.set(S.meter);
   if(was)start();
 }
 function step(d){const n=songs().length;if(!n)return;loadSong(cur<0?0:Math.max(0,Math.min(n-1,cur+d)))}
@@ -785,7 +823,8 @@ if('serviceWorker' in navigator&&location.protocol!=='file:'){
 }else $('off').hidden=true;
 
 if(active&&!SL()){active=null;cur=-1}
-pads();renderOpts();renderList();ui();mpMain.set(S.meter);requestAnimationFrame(frame);
+pads();renderOpts();renderList();ui();setOpts(!!S.optsOpen);requestAnimationFrame(frame);
+voiceReady.then(ok=>{if(S.sound!=='voice')return;if(ok)changed();else toast('The counting voice could not be loaded')});
 openLib('start');
 }
 </script>
