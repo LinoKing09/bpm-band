@@ -138,15 +138,18 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
 .fld textarea{min-height:120px;resize:vertical;font-size:14px;line-height:1.4}
 .tlist{display:grid;gap:4px;max-height:50vh;overflow:auto}
 .tlist button{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 10px;border-radius:10px;border:0;background:var(--bg);text-align:left;font-weight:600}
-.lib-card{width:min(640px,100%);height:min(100%,780px);display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto;gap:12px;padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
+.lib-card{width:min(640px,100%);height:min(100%,780px);display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:20px;border-radius:20px;background:var(--panel);border:1px solid var(--line)}
 @media(max-width:600px){.lib{padding:0}.lib-card{height:100%;border-radius:0;border:0;padding-top:calc(18px + env(safe-area-inset-top,0px));padding-bottom:calc(18px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}}
-.lib-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.lib-head h2{margin:0;font:700 clamp(32px,5vw,42px)/1 'Barlow Condensed',sans-serif;letter-spacing:-.02em}
-.lib-head span{color:var(--red);font:700 18px 'Barlow Condensed',sans-serif}
-.crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-weight:600}
-.crumbs button{border:0;background:none;padding:6px 6px;border-radius:8px;color:var(--mute)}
-.crumbs button:last-child{color:var(--ink)}
-.crumbs i{color:var(--mute);font-style:normal}
+.lhead{display:flex;align-items:flex-start;gap:6px;min-height:48px}
+.crumbs{flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 2px;padding-top:2px;font:700 clamp(28px,5vw,38px)/1.1 'Barlow Condensed',sans-serif;letter-spacing:-.015em}
+.crumbs button{border:0;background:none;padding:2px 4px;border-radius:8px;color:var(--mute);font:inherit;font-size:.58em;letter-spacing:0}
+.crumbs button:last-child{color:var(--ink);font-size:1em;letter-spacing:-.015em;cursor:default}
+.crumbs i{color:var(--mute);font-style:normal;font-size:.58em}
+.lact{display:flex;gap:6px;flex:none}
+.ib{width:46px;height:46px;display:grid;place-items:center;flex:none;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+.ib svg{width:24px;height:24px}
+.ib:active{transform:translateY(1px)}
+.ib.back{width:34px;border:0;background:none;margin-left:-6px}
 .lrows{list-style:none;margin:0;padding:0;overflow:auto;border-top:1px solid var(--line);overscroll-behavior:contain}
 .lrow{border-bottom:1px solid var(--line)}
 .lline{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center}
@@ -159,7 +162,8 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
 .lrow.act .nm::after{content:" · loaded";color:var(--red);font-weight:400;font-size:14px}
 .more{width:40px;height:40px;border:0;border-radius:10px;background:none;color:var(--mute);font-size:22px;line-height:1}
 .lmenu{display:flex;flex-wrap:wrap;gap:6px;padding:0 6px 12px 44px}
-.lmenu button{min-height:38px;padding:0 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.lmenu button{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);font-weight:600;font-size:15px}
+.lmenu svg{width:16px;height:16px}
 .lmenu .danger{color:var(--red);border-color:var(--red)}
 .lmenu .arm{background:var(--red);color:#fff}
 .lempty{padding:24px 6px;color:var(--mute)}
@@ -177,7 +181,8 @@ form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--li
 .chk input{width:20px;height:20px;accent-color:var(--red)}
 body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .ltools{display:flex;flex-wrap:wrap;gap:6px}
-.ltools button{min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:15px}
+.ltools button{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:transparent;font-weight:600;font-size:15px}
+.ltools svg{width:18px;height:18px}
 .lfoot{display:grid;gap:6px}
 .load{height:56px;border:0;border-radius:14px;background:var(--red);color:#fff;font:700 26px 'Barlow Condensed',sans-serif}
 .proceed{min-height:44px;border:0;background:none;color:var(--mute);font-weight:600;text-decoration:underline;text-underline-offset:3px}
@@ -250,17 +255,21 @@ body.dragmode{-webkit-user-select:none;user-select:none;cursor:grabbing}
 </div>
 
 <div class="lib" id="lib" hidden>
-  <div class="lib-card" role="dialog" aria-modal="true" aria-labelledby="libT">
-    <div class="lib-head"><h2 id="libT">Load a setlist</h2><span>Big-Band-Click</span></div>
-    <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
+  <div class="lib-card" role="dialog" aria-modal="true" aria-label="Setlist library">
+    <div class="lhead">
+      <button type="button" class="ib back" id="lBack" aria-label="Back to parent folder" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <nav class="crumbs" id="crumbs" aria-label="Folder path"></nav>
+      <div class="lact">
+        <button type="button" class="ib" id="nFolder" aria-label="New folder" title="New folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11v6M9 14h6"/></svg></button>
+        <button type="button" class="ib" id="nSetlist" aria-label="New setlist" title="New setlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h12M4 12h8M4 18h6"/><path d="M18 12v8M14 16h8"/></svg></button>
+      </div>
+    </div>
     <ul class="lrows" id="lrows"></ul>
     <div class="ltools">
-      <p class="lhint">Hold and drag a setlist or folder onto a folder to move it. Drop a setlist onto another one to merge them.</p>
-      <button type="button" id="nFolder">+ Folder</button>
-      <button type="button" id="nSetlist">+ Setlist</button>
-      <button type="button" id="impBtn">Import</button>
-      <button type="button" id="expBtn">Export all</button>
-      <button type="button" id="syncBtn">Sync code</button>
+      <p class="lhint">Hold and drag onto a folder to move. Drop a setlist onto another one to merge.</p>
+      <button type="button" id="impBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Import</button>
+      <button type="button" id="expBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/></svg>Export all</button>
+      <button type="button" id="syncBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.3 4.9L20 16"/><path d="M20 20v-4h-4"/></svg>Sync code</button>
     </div>
     <div class="lfoot">
       <button type="button" class="load" id="loadBtn" disabled>Load</button>
@@ -598,13 +607,14 @@ function toast(msg){const t=$('toast');t.textContent=msg;t.hidden=false;clearTim
 /* ---------- library ---------- */
 const IC_F='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>';
 const IC_S='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.3" fill="currentColor"/><circle cx="4.5" cy="12" r="1.3" fill="currentColor"/><circle cx="4.5" cy="18" r="1.3" fill="currentColor"/></svg>';
+const svg=d=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICO={pen:svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>'),move:svg('<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5h4l2 2.5h9A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M9 14h6M12.5 11.5L15 14l-2.5 2.5"/>'),exp:svg('<path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 17v2a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-2"/>'),note:svg('<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>'),trash:svg('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')};
 const lib={mode:'start',folder:null,sel:null,menu:null};
 const byName=(a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true,sensitivity:'base'});
 function openLib(mode){
   lib.mode=mode;lib.menu=null;
   const sl=SL();lib.sel=sl?sl.id:null;if(sl)lib.folder=sl.folder;
   if(lib.folder&&!folder(lib.folder))lib.folder=null;
-  $('libT').textContent=mode==='start'?'Load a setlist':'Setlist library';
   $('proceedBtn').textContent=mode==='start'?'Proceed without setlist':'Close';
   $('lib').hidden=false;renderLib();
 }
@@ -615,18 +625,20 @@ function renderLib(){
   $('crumbs').innerHTML=[`<button type="button" data-f="">Library</button>`,...c.map(f=>`<i>›</i><button type="button" data-f="${f.id}">${esc(f.name)}</button>`)].join('');
   const fs=kids(lib.folder).sort(byName),ss=L.setlists.filter(s=>s.folder===lib.folder).sort(byName);
   const menu=(k,id)=>lib.menu!==id?'':`<div class="lmenu">
-    <button type="button" data-a="rename">Rename</button><button type="button" data-a="move">Move</button>
-    ${k==='s'?'<button type="button" data-a="share">Export</button><button type="button" data-a="fs">Send to forScore</button>':'<button type="button" data-a="share">Export</button>'}
-    <button type="button" class="danger" data-a="del">Delete</button></div>`;
+    <button type="button" data-a="rename">${ICO.pen}Rename</button><button type="button" data-a="move">${ICO.move}Move</button>
+    <button type="button" data-a="share">${ICO.exp}Export</button>${k==='s'?`<button type="button" data-a="fs">${ICO.note}Send to forScore</button>`:''}
+    <button type="button" class="danger" data-a="del">${ICO.trash}Delete</button></div>`;
   const rows=[
     ...fs.map(f=>{const n=countIn(f.id);return `<li class="lrow" data-k="f" data-id="${f.id}"><div class="lline"><button type="button" class="lmain" data-a="open">${IC_F}<span class="nm">${esc(f.name)}</span><span class="meta">${n===1?'1 setlist':n+' setlists'}</span></button><button type="button" class="more" data-a="more" aria-label="More for ${esc(f.name)}">⋯</button></div>${menu('f',f.id)}</li>`}),
     ...ss.map(s=>`<li class="lrow${s.id===lib.sel?' sel':''}${s.id===active?' act':''}" data-k="s" data-id="${s.id}"><div class="lline"><button type="button" class="lmain" data-a="open">${IC_S}<span class="nm">${esc(s.name)}</span><span class="meta">${s.songs.length===1?'1 song':s.songs.length+' songs'}</span></button><button type="button" class="more" data-a="more" aria-label="More for ${esc(s.name)}">⋯</button></div>${menu('s',s.id)}</li>`)
   ];
   $('lrows').innerHTML=rows.join('')||`<li class="lempty">${lib.folder?'This folder is empty.':'No setlists yet. Create one, or import from your other device or from forScore.'}</li>`;
+  $('lBack').hidden=!lib.folder;
   $('nFolder').disabled=depth(lib.folder)>=MAXD;
-  $('nFolder').title=depth(lib.folder)>=MAXD?'Folders go up to 3 levels deep':'';
+  $('nFolder').title=depth(lib.folder)>=MAXD?'Folders go up to 3 levels deep':'New folder';
   $('loadBtn').disabled=!L.setlists.some(s=>s.id===lib.sel);
 }
+$('lBack').onclick=()=>{const f=folder(lib.folder);lib.folder=f?f.parent:null;lib.menu=null;renderLib()};
 $('crumbs').onclick=e=>{if(drag.suppress)return;const b=e.target.closest('[data-f]');if(!b)return;lib.folder=b.dataset.f||null;lib.menu=null;renderLib()};
 $('lrows').onclick=async e=>{
   if(drag.suppress)return;
