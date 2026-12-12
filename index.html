@@ -88,6 +88,24 @@ form button{grid-column:1/-1;height:46px;border-radius:12px;border:0;background:
 .off::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mute)}
 .off.ok::before{background:#2e9d5b}
 :focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+.mpick{display:flex;align-items:flex-start;gap:8px}
+.wcol{display:grid;gap:4px;justify-items:center}
+.wcap{font-size:13px;color:var(--mute)}
+.wheel{position:relative;width:78px;height:140px;border-radius:12px;background:var(--bg);border:1.5px solid var(--line);overflow:hidden}
+.wheel:focus-within{border-color:var(--brass)}
+.wheel::before{content:"";position:absolute;left:5px;right:5px;top:46.5px;height:44px;border-radius:9px;background:color-mix(in srgb,var(--red) 15%,transparent);pointer-events:none}
+.wv{height:100%;overflow-y:auto;scroll-snap-type:y mandatory;padding-block:48px;scrollbar-width:none;overscroll-behavior:contain;perspective:280px;outline:none;-webkit-mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent);mask-image:linear-gradient(transparent,#000 30%,#000 70%,transparent)}
+.wv::-webkit-scrollbar{display:none}
+.wi{height:44px;scroll-snap-align:center;display:grid;place-items:center;font:700 30px/1 'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;-webkit-user-select:none;user-select:none}
+.wi[aria-selected=true]{color:var(--red)}
+.slash{font:700 44px/140px 'Barlow Condensed',sans-serif;color:var(--mute)}
+form .mbtn{height:44px;width:100%;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);font:700 22px 'Barlow Condensed',sans-serif}
+.sheet{position:fixed;inset:0;z-index:10;display:grid;place-items:end center;background:rgb(0 0 0/.45);padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))}
+.sheet[hidden]{display:none}
+@media(min-width:700px){.sheet{place-items:center}}
+.sheet-card{width:min(340px,100%);display:grid;gap:14px;justify-items:center;padding:18px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+.sheet-card h3{margin:0;font:700 24px/1.1 'Barlow Condensed',sans-serif}
+#shDone{width:100%;height:48px;border:0;border-radius:12px;background:var(--red);color:#fff;font-weight:600;font-size:17px}
 @media(max-width:600px){.row{grid-template-columns:1fr;gap:6px}.tempo{grid-template-columns:auto minmax(0,1fr) auto}.tempo .x5{display:none}.transport{grid-template-columns:1fr 1fr 1fr}#play{grid-column:1/-1;order:-1;height:68px}.pick{grid-template-columns:22px minmax(0,1fr) 40px;padding-inline:4px}.pick .mt{display:none}.ed button{width:30px}}
 </style>
 </head>
@@ -113,7 +131,7 @@ form button{grid-column:1/-1;height:46px;border-radius:12px;border:0;background:
     </div>
     <div class="status"><span id="stat">Bereit</span><b id="bar"></b></div>
     <div class="opts">
-      <div class="row"><span>Taktart</span><div class="chips" id="meters"></div></div>
+      <div class="row"><span>Taktart</span><div class="mpick" id="mpMain"></div></div>
       <div class="row"><span>Unterteilung</span><div class="chips" id="subs"></div></div>
       <div class="row"><span>Einzähler</span><div class="chips" id="counts"></div></div>
       <div class="row"><span>Klang</span><div class="chips" id="sounds"></div></div>
@@ -128,19 +146,39 @@ form button{grid-column:1/-1;height:46px;border-radius:12px;border:0;background:
     <form id="add">
       <label>Stück<input id="fName" required placeholder="Titel" autocomplete="off"></label>
       <label>Tempo<input id="fBpm" type="number" min="30" max="300" required inputmode="numeric"></label>
-      <label>Takt<select id="fMeter"></select></label>
+      <label>Takt<button type="button" class="mbtn" id="fMeter">4/4</button></label>
       <button type="submit">Zur Setlist hinzufügen</button>
     </form>
     <p class="note">Die ersten Stücke sind Beispiele mit ungefähren Tempi. Die Setlist bleibt auf diesem Gerät gespeichert. <span class="off" id="off">Offline wird vorbereitet</span></p>
     <div class="install" id="install" hidden><b>Als App aufs iPad legen</b>In Safari auf „Teilen“ tippen, dann „Zum Home-Bildschirm“. Danach startest du den Click wie eine normale App, auch ohne Internet.</div>
   </aside>
 </main>
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="shT">
+    <h3 id="shT">Taktart für das Stück</h3>
+    <div class="mpick" id="mpForm"></div>
+    <button type="button" id="shDone">Fertig</button>
+  </div>
+</div>
 
 <script>
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const METERS={'2/4':[3,1],'3/4':[3,1,1],'4/4':[3,1,1,1],'5/4':[3,1,1,2,1],'6/8':[3,1,1,2,1,1],'7/8':[3,1,2,1,2,1,1],'9/8':[3,1,1,2,1,1,2,1,1],'12/8':[3,1,1,2,1,1,2,1,1,2,1,1]};
+/* Akzentmuster für jede Taktart: Eins betont, Nebenakzente nach üblicher Gruppierung
+   (6/8, 9/8, 12/8 in Dreiergruppen; 5/8, 7/8 … als 2+2+3; 5/4 als 3+2) */
+const NUMS=Array.from({length:16},(_,i)=>i+1),DENS=[1,2,4,8,16];
+function patFor(m){
+  const[n,d]=String(m).split('/').map(Number),p=Array(n).fill(1);p[0]=3;
+  const every=k=>{for(let i=k;i<n;i+=k)p[i]=2};
+  if(d>=8&&n>3&&n%3===0)every(3);
+  else if(d>=8&&n>4){let pos=0,rem=n;while(rem>0){const g=rem===3?3:2;if(pos)p[pos]=2;pos+=g;rem-=g}}
+  else if(n===5)p[3]=2;
+  else if(n===7)p[4]=2;
+  else if(n>4&&n%3===0)every(3);
+  else if(n>=8&&n%4===0)every(4);
+  return p;
+}
 const SUBS=[['1','Viertel'],['2','Achtel'],['3','Triolen'],['4','16tel'],['sw','Swing']];
 const COUNTS=[['0','Aus'],['1','1 Takt'],['2','2 Takte']];
 const SOUNDS=[['klick','Klick'],['holz','Holzblock'],['piep','Piep']];
@@ -149,8 +187,8 @@ const KEY='bbclick.v1';
 const uid=()=>Math.random().toString(36).slice(2,9);
 let S=null,list=null,cur=-1;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.S&&Array.isArray(d.list)){S=d.S;list=d.list;cur=d.cur??-1}}catch(e){}
-if(!S)S={bpm:120,meter:'4/4',pat:METERS['4/4'].slice(),sub:'1',count:'1',sound:'klick',vol:0.8};
-if(!list){list=SAMPLE.map(([name,bpm,meter])=>({id:uid(),name,bpm,meter}));cur=0;Object.assign(S,{bpm:list[0].bpm,meter:list[0].meter,pat:METERS[list[0].meter].slice()})}
+if(!S)S={bpm:120,meter:'4/4',pat:patFor('4/4'),sub:'1',count:'1',sound:'klick',vol:0.8};
+if(!list){list=SAMPLE.map(([name,bpm,meter])=>({id:uid(),name,bpm,meter}));cur=0;Object.assign(S,{bpm:list[0].bpm,meter:list[0].meter,pat:patFor(list[0].meter)})}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify({S,list,cur}))}catch(e){}};
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -255,6 +293,30 @@ function chips(el,opts,val,pick){
   el.innerHTML=opts.map(([v,l])=>`<button type="button" data-v="${v}" aria-pressed="${v===val}">${l}</button>`).join('');
   el.onclick=e=>{const b=e.target.closest('button');if(b)pick(b.dataset.v)};
 }
+/* Drehrad (Walze): Scroll mit Einrasten, Antippen, Pfeiltasten */
+function makeWheel(values,cap,onChange){
+  const col=document.createElement('div');col.className='wcol';
+  col.innerHTML=`<div class="wheel"><div class="wv" tabindex="0" role="listbox" aria-label="${cap}">${values.map(v=>`<div class="wi" role="option" data-v="${v}">${v}</div>`).join('')}</div></div><span class="wcap">${cap}</span>`;
+  const sc=col.querySelector('.wv'),items=[...sc.children],H=44;
+  let val=values[0],t=null;
+  const idx=()=>Math.max(0,Math.min(values.length-1,Math.round(sc.scrollTop/H)));
+  const paint=()=>{const st=sc.scrollTop;items.forEach((it,i)=>{const d=(i*H-st)/H,a=Math.abs(d);it.style.transform=`rotateX(${Math.max(-75,Math.min(75,-d*24))}deg)`;it.style.opacity=Math.max(.2,1-a*.3);it.setAttribute('aria-selected',a<.5)})};
+  const go=i=>sc.scrollTo({top:i*H,behavior:'smooth'});
+  sc.addEventListener('scroll',()=>{requestAnimationFrame(paint);clearTimeout(t);t=setTimeout(()=>{if(!sc.offsetParent)return;const v=values[idx()];if(v!==val){val=v;onChange(v)}},140)},{passive:true});
+  sc.addEventListener('click',e=>{const it=e.target.closest('.wi');if(it)go(items.indexOf(it))});
+  sc.addEventListener('keydown',e=>{if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;e.preventDefault();e.stopPropagation();go(Math.max(0,Math.min(values.length-1,idx()+(e.key==='ArrowDown'?1:-1))))});
+  return{el:col,get:()=>values[idx()],set(v){const i=values.indexOf(+v);if(i<0)return;val=values[i];sc.scrollTop=i*H;paint()}};
+}
+function meterPicker(host,onChange){
+  let n=4,d=4;
+  const wn=makeWheel(NUMS,'Zähler',v=>{n=v;onChange(n+'/'+d)});
+  const wd=makeWheel(DENS,'Nenner',v=>{d=v;onChange(n+'/'+d)});
+  const sl=document.createElement('span');sl.className='slash';sl.textContent='/';
+  host.replaceChildren(wn.el,sl,wd.el);
+  return{set(m){[n,d]=String(m).split('/').map(Number);wn.set(n);wd.set(d)},get:()=>wn.get()+'/'+wd.get()};
+}
+const mpMain=meterPicker($('mpMain'),m=>setMeter(m));
+function setMeter(m){if(m===S.meter)return;S.meter=m;S.pat=patFor(m);pads();ui();save();changed()}
 function pads(){
   const n=S.pat.length,el=$('beats');
   el.style.setProperty('--cols',n>6?Math.ceil(n/2):n);
@@ -272,7 +334,6 @@ function ui(){
   meta();
 }
 function renderOpts(){
-  chips($('meters'),Object.keys(METERS).map(k=>[k,k]),S.meter,v=>{S.meter=v;S.pat=METERS[v].slice();pads();renderOpts();ui();save();changed()});
   chips($('subs'),SUBS,S.sub,v=>{S.sub=v;renderOpts();save();changed()});
   chips($('counts'),COUNTS,S.count,v=>{S.count=v;renderOpts();save();if(!playing)changed()});
   chips($('sounds'),SOUNDS,S.sound,v=>{S.sound=v;renderOpts();save();changed()});
@@ -299,9 +360,9 @@ $('list').onclick=e=>{
 function loadSong(i){
   const s=list[i];if(!s)return;
   const was=playing;
-  cur=i;S.bpm=s.bpm;S.meter=s.meter;S.pat=METERS[s.meter].slice();
+  cur=i;S.bpm=s.bpm;S.meter=s.meter;S.pat=patFor(s.meter);
   if(R){URL.revokeObjectURL(R.url);R=null}
-  pads();renderOpts();renderList();ui();save();
+  pads();renderOpts();renderList();ui();save();mpMain.set(S.meter);
   if(was)start();
 }
 function step(d){if(!list.length)return;loadSong(cur<0?0:Math.max(0,Math.min(list.length-1,cur+d)))}
@@ -320,17 +381,25 @@ $('tap').onpointerdown=()=>{
   if(taps.length>1)setBpm(60000/((taps[taps.length-1]-taps[0])/(taps.length-1)));
 };
 $('saveSong').onclick=()=>{const s=list[cur];if(!s)return;s.bpm=S.bpm;s.meter=S.meter;renderList();ui();save()};
-$('fMeter').innerHTML=Object.keys(METERS).map(k=>`<option${k==='4/4'?' selected':''}>${k}</option>`).join('');
+/* Taktart fürs neue Stück: Drehrad im Overlay */
+let fMeter='4/4';
+const mpForm=meterPicker($('mpForm'),m=>{fMeter=m;$('fMeter').textContent=m});
+const sheetOpen=()=>!$('sheet').hidden;
+function closeSheet(){fMeter=mpForm.get();$('fMeter').textContent=fMeter;$('sheet').hidden=true;$('fMeter').focus()}
+$('fMeter').onclick=()=>{$('sheet').hidden=false;mpForm.set(fMeter);$('mpForm').querySelector('.wv').focus()};
+$('shDone').onclick=closeSheet;
+$('sheet').onclick=e=>{if(e.target===$('sheet'))closeSheet()};
 $('fBpm').value=S.bpm;
 $('add').onsubmit=e=>{
   e.preventDefault();
   const name=$('fName').value.trim(),bpm=Math.max(30,Math.min(300,Math.round(+$('fBpm').value||0)));
   if(!name||!bpm)return;
-  list.push({id:uid(),name,bpm,meter:$('fMeter').value});
+  list.push({id:uid(),name,bpm,meter:fMeter});
   $('fName').value='';renderList();ui();save();
 };
 document.addEventListener('keydown',e=>{
-  if(e.target.closest('input,select,textarea'))return;
+  if(sheetOpen()){if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();closeSheet()}return}
+  if(e.target.closest('input,select,textarea,.wv'))return;
   if(e.code==='Space'){e.preventDefault();toggle()}
   else if(e.key==='ArrowUp'){e.preventDefault();setBpm(S.bpm+1)}
   else if(e.key==='ArrowDown'){e.preventDefault();setBpm(S.bpm-1)}
@@ -343,10 +412,15 @@ const standalone=matchMedia('(display-mode: standalone)').matches||navigator.sta
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 $('install').hidden=standalone||!ios;
 if('serviceWorker' in navigator&&location.protocol!=='file:'){
+  /* neue Version installiert: einmal neu laden, aber nie mitten im Spielen */
+  const hadCtl=!!navigator.serviceWorker.controller;let pend=false;
+  const reloadNow=()=>{if(!playing)location.reload();else pend=true};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadCtl)reloadNow()});
+  audio.addEventListener('pause',()=>{if(pend)setTimeout(()=>{if(!playing)location.reload()},500)});
   navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(()=>{$('off').textContent='Offline bereit';$('off').classList.add('ok')}).catch(()=>{$('off').textContent='Offline nicht verfügbar'});
 }else $('off').hidden=true;
 
-pads();renderOpts();renderList();ui();requestAnimationFrame(frame);
+pads();renderOpts();renderList();ui();mpMain.set(S.meter);requestAnimationFrame(frame);
 }
 </script>
 </body>
