@@ -412,7 +412,7 @@ const MAXD=3;
 /* ---------- audio: the click is rendered to a real audio file ----------
    A plain <audio> element plays it, so iPad/iPhone/Android treat it like music:
    earbud taps (play/pause), lock screen and background playback work, and the silent switch is ignored. */
-const SR=16000,BODY_SEC=360;
+const SR=16000,BODY_SEC=600;
 const waves={};
 function wave(kind){
   const k=S.sound+kind;if(waves[k])return waves[k];
@@ -535,9 +535,12 @@ if(MS){
   const h=(a,f)=>{try{MS.setActionHandler(a,f)}catch(e){}};
   h('play',start);h('pause',stop);h('stop',stop);
   h('nexttrack',()=>step(1));h('previoustrack',()=>step(-1));
-  h('seekbackward',null);h('seekforward',null);h('seekto',null);
+  /* no scrubbing from the phone's media controls: a jump inside the click track is a stumble */
+  const noSeek=()=>{};h('seekbackward',noSeek);h('seekforward',noSeek);h('seekto',noSeek);
 }
-function setMS(st){if(!MS)return;try{MS.playbackState=st}catch(e){}}
+function setMS(st){if(!MS)return;try{MS.playbackState=st}catch(e){}
+  /* report as live: hides the progress bar where the system supports it */
+  try{MS.setPositionState({duration:Infinity,playbackRate:1,position:0})}catch(e){try{MS.setPositionState()}catch(_){}}}
 function meta(){
   if(!MS||typeof MediaMetadata==='undefined')return;
   const s=songs()[cur];
